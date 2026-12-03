@@ -53,7 +53,13 @@ $keyPairs = $service->findByPlugin($myPlugin)->get();
 // PEM strings, decrypted if stored encrypted
 $keyPair->getDecryptedKey();
 $keyPair->getDecryptedCertificate();
+
+// The key's algorithm and size, read from the certificate
+$keyPair->getKeyAlgorithm(); // KeyAlgorithm::Rsa, ::Ec, ::Ed25519 or ::Ed448
+$keyPair->getKeyBits();      // e.g. 3072
 ```
+
+New and replaced key pairs must be RSA (at least 2048 bits), EC (at least 256 bits), Ed25519 or Ed448. Existing key pairs below these minimums keep working and stay editable. The key pair list shows each key's algorithm and size, so you can see which ones to rotate.
 
 ## Settings
 
@@ -64,7 +70,7 @@ return [
     'encryptByDefault' => true,
     'opensslDefaults' => [
         'digestAlgorithm' => 'sha256',
-        'keyBits' => 2048,
+        'keyBits' => 3072,
         'daysExpiry' => 730,
         'commonName' => 'example.com',
         // countryName, stateOrProvinceName, localityName, organizationName,

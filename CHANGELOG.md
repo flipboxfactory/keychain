@@ -1,6 +1,16 @@
 Changelog
 =========
 
+## Unreleased
+
+### Added
+- `KeyChainRecord::getKeyAlgorithm()` and `getKeyBits()` give a key pair's algorithm (a `KeyAlgorithm` enum) and size, read from its certificate, so other plugins can choose matching signature and encryption algorithms instead of assuming RSA.
+- The key pair list shows each key's algorithm and size.
+
+### Changed
+- Generated key pairs are 3072-bit RSA by default (was 2048). Existing key pairs are unchanged; set `opensslDefaults.keyBits` to override.
+- New and replaced key pairs must be RSA of at least 2048 bits, EC of at least 256 bits, Ed25519 or Ed448. Other key types (e.g. DSA) are rejected. Existing key pairs keep working and stay editable.
+
 ## 6.0.0-beta.2 - 2026-11-23
 
 ### Fixed

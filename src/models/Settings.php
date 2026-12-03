@@ -25,7 +25,7 @@ class Settings extends PluginSettings
      */
     public array $opensslDefaults = [
         'digestAlgorithm' => 'sha256',
-        'keyBits' => 2048,
+        'keyBits' => 3072,
         'daysExpiry' => 365 * 2,
         'description' => 'My Key Pair',
         'countryName' => 'US',
