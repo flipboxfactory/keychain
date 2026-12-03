@@ -50,7 +50,7 @@ it('honours the digest, key size and expiry', function (string $digest, int $bit
 it('stores generation options but no key material in settings', function () {
     $record = new OpenSSL(['commonName' => 'keychain.test'])->create();
 
-    expect($record->settings)->toMatchArray(['commonName' => 'keychain.test', 'keyBits' => 2048])
+    expect($record->settings)->toMatchArray(['commonName' => 'keychain.test', 'keyBits' => 3072])
         ->and(json_encode($record->settings))->not->toContain('PRIVATE KEY');
 });
 

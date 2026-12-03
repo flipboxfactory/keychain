@@ -47,6 +47,7 @@ describe('screens', function () {
         $this->actingAs($this->admin(), 'craft')->get('admin/keychain')
             ->assertOk()
             ->assertSee('Signing')
+            ->assertSee('RSA 3072')
             // Inertia JSON-encodes the page data, escaping slashes
             ->assertSee("\\/admin\\/keychain\\/$keyPair->id", false);
     });

@@ -9,7 +9,7 @@ use flipbox\keychain\records\KeyChainRecord;
 use RuntimeException;
 
 /**
- * Generates an RSA key pair with a self-signed certificate.
+ * Generates an RSA key pair (3072 bits by default) with a self-signed certificate.
  */
 class OpenSSL extends Component implements KeyPairInterface
 {
@@ -28,7 +28,7 @@ class OpenSSL extends Component implements KeyPairInterface
 
     public string $digestAlgorithm = 'sha256';
 
-    public int $keyBits = 2048;
+    public int $keyBits = 3072;
 
     public int $daysExpiry = 365;
 

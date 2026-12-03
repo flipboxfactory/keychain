@@ -7,6 +7,7 @@ namespace flipbox\keychain\records;
 use Carbon\CarbonInterface;
 use CraftCms\Cms\Shared\BaseModel;
 use CraftCms\Cms\Shared\Concerns\HasUid;
+use flipbox\keychain\keypair\KeyAlgorithm;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\MessageBag;
 use SensitiveParameter;
@@ -62,6 +63,16 @@ class KeyChainRecord extends BaseModel
      * Whether the in-memory key pair still has to be written to the `key` and `certificate` columns.
      */
     private bool $keyPairChanged = false;
+
+    /**
+     * The certificate {@see $publicKeyDetails} was read from.
+     */
+    private ?string $publicKeyDetailsFor = null;
+
+    /**
+     * @var array{type: int, bits: int}|null
+     */
+    private ?array $publicKeyDetails = null;
 
     private ?MessageBag $errors = null;
 
@@ -136,6 +147,25 @@ class KeyChainRecord extends BaseModel
     }
 
     /**
+     * The key pair's public key algorithm, read from the certificate. Null when the certificate can't be read or uses
+     * a key type {@see KeyAlgorithm} doesn't cover.
+     */
+    public function getKeyAlgorithm(): ?KeyAlgorithm
+    {
+        $details = $this->publicKeyDetails();
+
+        return $details ? KeyAlgorithm::fromOpenSslType($details['type']) : null;
+    }
+
+    /**
+     * The key size in bits, read from the certificate. Null when the certificate can't be read.
+     */
+    public function getKeyBits(): ?int
+    {
+        return $this->publicKeyDetails()['bits'] ?? null;
+    }
+
+    /**
      * Validates the record, collecting messages in {@see errors()}.
      */
     public function validate(): bool
@@ -163,12 +193,60 @@ class KeyChainRecord extends BaseModel
             $this->errors->add('key', t('Key and certificate are not a pair.', category: 'keychain'));
         }
 
+        // Only a new or replaced pair has to meet today's minimums, so existing key pairs stay editable
+        if (! $this->errors->has(['key', 'certificate']) && $this->certificateChanged($certificate)) {
+            $this->validateKeyStrength();
+        }
+
         return $this->errors->isEmpty();
     }
 
     public function errors(): MessageBag
     {
         return $this->errors ??= new MessageBag;
+    }
+
+    private function validateKeyStrength(): void
+    {
+        $algorithm = $this->getKeyAlgorithm();
+
+        if ($algorithm === null) {
+            $this->errors()->add('certificate', t('This key type isn’t supported. Use an RSA, EC, Ed25519 or Ed448 key.', category: 'keychain'));
+
+            return;
+        }
+
+        $bits = (int) $this->getKeyBits();
+        if ($bits < $algorithm->minimumBits()) {
+            $this->errors()->add('certificate', t('{algorithm} keys must be at least {minimum} bits; this one is {bits}.', [
+                'algorithm' => $algorithm->label(),
+                'minimum' => $algorithm->minimumBits(),
+                'bits' => $bits,
+            ], 'keychain'));
+        }
+    }
+
+    private function certificateChanged(string $certificate): bool
+    {
+        return ! $this->exists || $this->decryptColumn('certificate') !== $certificate;
+    }
+
+    /**
+     * @return array{type: int, bits: int}|null
+     */
+    private function publicKeyDetails(): ?array
+    {
+        $certificate = $this->getDecryptedCertificate();
+
+        if ($this->publicKeyDetailsFor !== $certificate) {
+            $this->publicKeyDetailsFor = $certificate;
+            // OpenSSL warns (rather than returning false) on input it can't parse
+            $publicKey = @openssl_pkey_get_public($certificate);
+            $details = $publicKey ? openssl_pkey_get_details($publicKey) : false;
+            $this->publicKeyDetails = $details ? ['type' => (int) $details['type'], 'bits' => (int) $details['bits']] : null;
+        }
+
+        return $this->publicKeyDetails;
     }
 
     private static function isPair(#[SensitiveParameter] string $key, string $certificate): bool

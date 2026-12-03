@@ -10,7 +10,9 @@ use CraftCms\Cms\Ui\Nodes\Table;
 use CraftCms\Cms\Ui\Ui;
 use flipbox\keychain\controllers\cp\AbstractController;
 use flipbox\keychain\KeyChain;
+use flipbox\keychain\keypair\KeyAlgorithm;
 use flipbox\keychain\records\KeyChainRecord;
+use Illuminate\Contracts\Encryption\DecryptException;
 
 use function CraftCms\Cms\t;
 
@@ -30,6 +32,7 @@ abstract class AbstractGeneralController extends AbstractController
             ->columns([
                 ['key' => 'description', 'label' => t('Description', category: 'keychain'), 'sortable' => true, 'width' => '2fr'],
                 ['key' => 'type', 'label' => t('Type', category: 'keychain')],
+                ['key' => 'keyAlgorithm', 'label' => t('Key', category: 'keychain')],
                 ['key' => 'dateCreated', 'label' => t('Date Created')],
                 ['key' => 'dateUpdated', 'label' => t('Date Updated')],
             ])
@@ -41,6 +44,7 @@ abstract class AbstractGeneralController extends AbstractController
                     'url' => Url::cpUrl($this->getBaseCpPath().'/'.$keyPair->id),
                 ],
                 'type' => class_basename($keyPair->class),
+                'keyAlgorithm' => $this->keyLabel($keyPair),
                 'dateCreated' => ['date' => $keyPair->dateCreated?->toIso8601String()],
                 'dateUpdated' => ['date' => $keyPair->dateUpdated?->toIso8601String()],
                 '_deleteConfirmMessage' => t('Are you sure you want to delete “{name}”? Anything that signs or decrypts with it will stop working.', [
@@ -59,5 +63,22 @@ abstract class AbstractGeneralController extends AbstractController
             ->title($this->title())
             ->crumbs(array_slice($this->crumbs(), 0, -1))
             ->ui(Ui::make([$table]));
+    }
+
+    /**
+     * The key's algorithm and size, e.g. "RSA 3072", so admins can see which key pairs to rotate.
+     */
+    private function keyLabel(KeyChainRecord $keyPair): string
+    {
+        try {
+            $algorithm = $keyPair->getKeyAlgorithm();
+        } catch (DecryptException) {
+            // e.g. APP_KEY changed: the edit screen reports it, the list stays usable
+            return t('Can’t decrypt', category: 'keychain');
+        }
+
+        return $algorithm
+            ? trim($algorithm->label().' '.(in_array($algorithm, [KeyAlgorithm::Rsa, KeyAlgorithm::Ec], true) ? $keyPair->getKeyBits() : ''))
+            : t('Unsupported', category: 'keychain');
     }
 }
