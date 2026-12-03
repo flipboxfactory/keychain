@@ -1,7 +1,7 @@
 Changelog
 =========
 
-## Unreleased
+## 6.0.0-beta.3 - 2026-12-03
 
 ### Added
 - `KeyChainRecord::getKeyAlgorithm()` and `getKeyBits()` give a key pair's algorithm (a `KeyAlgorithm` enum) and size, read from its certificate, so other plugins can choose matching signature and encryption algorithms instead of assuming RSA.
